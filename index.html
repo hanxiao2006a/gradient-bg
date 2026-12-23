@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>电影胶片级动态渐变 · 10 组配色</title>
+<style>
+  /* gradient-bg.css — 电影胶片级动态渐变背景组件样式（零依赖）
+   配合 gradient-bg.js 使用。容器需有定位上下文（position:relative 或 fixed）。 */
+.gradient-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #171C24;
+  pointer-events: none;
+}
+.gradient-bg canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* 胶片颗粒 overlay：SVG 噪点，低透明度，缓慢抖动模拟胶片 */
+.gradient-bg .gb-grain {
+  position: absolute;
+  inset: -60px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  opacity: 0.10;
+  mix-blend-mode: overlay;
+  animation: gb-grain-shift 0.9s steps(4) infinite;
+}
+@keyframes gb-grain-shift {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-18px, 12px); }
+  50% { transform: translate(14px, -16px); }
+  75% { transform: translate(-10px, -8px); }
+  100% { transform: translate(0, 0); }
+}
+/* 暗角：胶片镜头感 */
+.gradient-bg .gb-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(0,0,0,0.42) 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .gradient-bg .gb-grain { animation: none; }
+}
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; }
+  body { font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif; color:#F8F2EC; overflow:hidden; background:#171C24; }
+  .stage { position:fixed; inset:0; }
+  .frame { position:absolute; inset:18px; border:1px solid rgba(248,242,236,.28); border-radius:22px; pointer-events:none; }
+  .topbar { position:absolute; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:center; padding:34px 42px 0; letter-spacing:.32em; font-size:12px; font-weight:600; text-shadow:0 1px 12px rgba(0,0,0,.45); }
+  .topbar .brand::before { content:"◉ "; }
+  .center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:0 24px; }
+  .kicker { letter-spacing:.5em; font-size:12px; opacity:.85; margin-bottom:18px; text-shadow:0 1px 10px rgba(0,0,0,.5); }
+  .title { font-family:Georgia,"Times New Roman","Songti SC","SimSun",serif; font-size:clamp(44px,9vw,104px); font-weight:500; line-height:1.05; text-shadow:0 2px 30px rgba(0,0,0,.45); }
+  .title em { font-style:italic; }
+  .zh { margin-top:16px; font-size:clamp(16px,3vw,22px); letter-spacing:.6em; text-indent:.6em; opacity:.92; text-shadow:0 1px 12px rgba(0,0,0,.5); }
+  .pct { position:absolute; right:8%; top:50%; transform:translateY(-50%); font-family:Georgia,serif; font-size:clamp(34px,6vw,64px); opacity:.9; text-shadow:0 2px 20px rgba(0,0,0,.45); }
+  .pct sup { font-size:.45em; }
+  .source-tag { margin-top:22px; font-size:12px; letter-spacing:.3em; padding:7px 16px 7px 19px; border:1px solid rgba(248,242,236,.4); border-radius:999px; background:rgba(0,0,0,.18); backdrop-filter:blur(6px); }
+  .bottom { position:absolute; left:0; right:0; bottom:0; padding:0 42px 36px; display:flex; flex-direction:column; gap:20px; align-items:center; }
+  .chips { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; }
+  .chip { display:flex; align-items:center; gap:9px; min-height:44px; padding:8px 16px 8px 10px; border:1px solid rgba(248,242,236,.35); border-radius:999px; cursor:pointer; background:rgba(0,0,0,.22); backdrop-filter:blur(8px); color:#F8F2EC; font-size:13px; letter-spacing:.08em; font-family:ui-monospace,Menlo,Consolas,monospace; transition:transform .15s ease; }
+  .chip:active { transform:scale(.96); }
+  .chip .dot { width:22px; height:22px; border-radius:50%; border:1px solid rgba(255,255,255,.5); flex:none; }
+  .controls { display:flex; align-items:center; gap:22px; }
+  .arrow { width:52px; height:52px; border-radius:50%; flex:none; cursor:pointer; border:1px solid rgba(248,242,236,.45); background:rgba(0,0,0,.25); backdrop-filter:blur(8px); color:#F8F2EC; font-size:20px; line-height:1; transition:transform .15s ease,background .15s ease; }
+  .arrow:active { transform:scale(.93); background:rgba(0,0,0,.45); }
+  .dots { display:flex; gap:10px; align-items:center; }
+  .dots button { width:44px; height:44px; border:none; background:transparent; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; }
+  .dots button i { width:9px; height:9px; border-radius:50%; display:block; background:rgba(248,242,236,.45); transition:all .3s ease; }
+  .dots button.on i { width:26px; border-radius:99px; background:#F8F2EC; }
+  .meta { width:100%; display:flex; justify-content:space-between; align-items:center; font-size:12px; letter-spacing:.28em; opacity:.9; text-shadow:0 1px 10px rgba(0,0,0,.5); }
+  .toast { position:fixed; left:50%; bottom:150px; transform:translate(-50%,16px); background:rgba(10,12,16,.82); color:#F8F2EC; padding:11px 22px; border-radius:999px; font-size:14px; letter-spacing:.1em; opacity:0; pointer-events:none; transition:all .3s ease; z-index:9; border:1px solid rgba(248,242,236,.25); }
+  .toast.show { opacity:1; transform:translate(-50%,0); }
+  @media (max-width:640px) {
+    .frame { inset:10px; border-radius:16px; }
+    .topbar { padding:24px 24px 0; font-size:10px; }
+    .bottom { padding:0 16px 24px; gap:14px; }
+    .pct { display:none; }
+    .meta .hide-m { display:none; }
+    .dots { gap:2px; }
+    .dots button { width:30px; }
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage"></div>
+<div class="frame"></div>
+<header class="topbar"><div class="brand">UI MOMENTS</div><div>35MM CINEMA</div></header>
+<main class="center">
+  <div class="kicker">✦ COLOR STUDY</div>
+  <h1 class="title" id="titleEn">Nordic <em>Winter</em></h1>
+  <div class="zh" id="titleZh">北欧冬日</div>
+  <div class="source-tag" id="sourceTag">原视频画面标注色值 · 第 1 / 10 组</div>
+</main>
+<div class="pct" id="pct">10<sup>%</sup></div>
+<footer class="bottom">
+  <div class="chips" id="chips"></div>
+  <div class="controls">
+    <button class="arrow" id="btnPrev" aria-label="上一组">‹</button>
+    <div class="dots" id="dots"></div>
+    <button class="arrow" id="btnNext" aria-label="下一组">›</button>
+  </div>
+  <div class="meta"><span>▥ Light in a Line</span><span class="hide-m">← → 方向键切换 · 点击色值复制</span><span id="counter">01 / 10</span></div>
+</footer>
+<div class="toast" id="toast">已复制</div>
+<script>
+/* gradient-bg.js — 电影胶片级动态渐变背景组件（零依赖）
+   用法：
+     GradientBG.mount(document.body);        // 挂载为全屏背景（或传任意容器元素）
+     GradientBG.set(0);                      // 切换到第 0 组（0..9），平滑过渡
+     GradientBG.next(); GradientBG.prev();   // 上一组 / 下一组
+     GradientBG.current();                   // 当前组序号
+     GradientBG.palettes;                    // 10 组配色数据
+     GradientBG.onChange = function(i, p){}  // 切换回调（可选）
+   说明：10 组色值全部为 X 原视频（1620x1080）画面底部标注值，逐帧读出校准；
+   原视频顺序 Parisian Dawn 为 01、Seoul Afterglow 为 10，本组件沿用上一版顺序（Nordic Winter 起）。
+   原理：canvas 上 4 个大半径径向光晕按正弦轨迹缓慢漂移（mesh 渐变），
+   切换时颜色逐帧插值过渡；颗粒与暗角由 gradient-bg.css 提供。
+   性能：canvas 按 0.5 倍分辨率渲染再拉伸（渐变本身柔和，看不出区别），
+   移动端不卡；页面不可见时自动暂停。 */
+(function (global) {
+  'use strict';
+
+  var PALETTES = [
+    { en: 'Nordic Winter', zh: '北欧冬日', colors: ['#EFF4F6', '#9CB8C6', '#335B5E', '#0D171C'] },
+    { en: 'Tokyo Midnight', zh: '东京午夜', colors: ['#F4E6D2', '#E59654', '#1F6E6A', '#0A1114'] },
+    { en: 'California Haze', zh: '加州雾霭', colors: ['#FCE3C4', '#E08266', '#6A587B', '#181722'] },
+    { en: 'Hong Kong 1962', zh: '香港1962', colors: ['#F7DFC2', '#B23532', '#265952', '#120A0A'] },
+    { en: 'Arrakis Gold', zh: '厄拉科斯金', colors: ['#FAF0DC', '#E2AF6F', '#9E5B34', '#1A130F'] },
+    { en: 'Ocean Solitude', zh: '海洋孤独', colors: ['#EAF3F5', '#78B0BE', '#244A73', '#07111F'] },
+    { en: 'Silver Gelatin', zh: '银盐胶片', colors: ['#F4F3EE', '#BAB8B1', '#545558', '#0D0E10'] },
+    { en: 'Roman Afternoon', zh: '罗马午后', colors: ['#FAF1E1', '#D97B54', '#5E6B47', '#1C1612'] },
+    { en: 'Seoul Afterglow', zh: '首尔余晖', colors: ['#F2EDF6', '#D47B9E', '#3A589C', '#0C1020'] },
+    { en: 'Parisian Dawn', zh: '巴黎黎明', colors: ['#F8F2EC', '#D6A4A8', '#5E758E', '#171C24'] }
+  ];
+
+  function hexToRgb(hex) {
+    var n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function easeInOut(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+
+  // 4 个光晕的锚点与漂移参数（相对坐标，错开相位，缓慢流动）
+  var BLOBS = [
+    { x: 0.22, y: 0.30, r: 0.85, ax: 0.10, ay: 0.07, sx: 0.00011, sy: 0.00009, p: 0.0 },
+    { x: 0.38, y: 0.62, r: 0.75, ax: 0.12, ay: 0.09, sx: 0.00008, sy: 0.00012, p: 1.7 },
+    { x: 0.78, y: 0.38, r: 0.90, ax: 0.09, ay: 0.11, sx: 0.00010, sy: 0.00007, p: 3.4 },
+    { x: 0.85, y: 0.85, r: 1.05, ax: 0.07, ay: 0.06, sx: 0.00006, sy: 0.00010, p: 5.1 }
+  ];
+
+  var state = {
+    mounted: false, wrap: null, canvas: null, ctx: null,
+    index: 0, raf: 0, running: false,
+    from: null, to: null, transStart: 0, transDur: 1400,
+    cur: PALETTES[0].colors.map(hexToRgb)
+  };
+
+  function resize() {
+    if (!state.canvas) return;
+    var rect = state.wrap.getBoundingClientRect();
+    var scale = 0.5; // 半分辨率渲染，渐变柔和无损观感，省性能
+    state.canvas.width = Math.max(2, Math.round(rect.width * scale));
+    state.canvas.height = Math.max(2, Math.round(rect.height * scale));
+  }
+
+  function draw(now) {
+    var ctx = state.ctx, w = state.canvas.width, h = state.canvas.height;
+    if (!w || !h) return;
+    // 颜色过渡插值
+    if (state.from && state.to) {
+      var t = Math.min(1, (now - state.transStart) / state.transDur);
+      var e = easeInOut(t);
+      for (var i = 0; i < 4; i++) {
+        for (var c = 0; c < 3; c++) {
+          state.cur[i][c] = lerp(state.from[i][c], state.to[i][c], e);
+        }
+      }
+      if (t >= 1) { state.from = null; state.to = null; }
+    }
+    var base = state.cur[3];
+    ctx.fillStyle = 'rgb(' + (base[0] | 0) + ',' + (base[1] | 0) + ',' + (base[2] | 0) + ')';
+    ctx.fillRect(0, 0, w, h);
+    var diag = Math.sqrt(w * w + h * h);
+    // 从深到浅叠光晕（深色在下、亮色在上，模拟截图的光感层次）
+    for (var b = 3; b >= 0; b--) {
+      var blob = BLOBS[b], col = state.cur[b];
+      var cx = (blob.x + Math.sin(now * blob.sx + blob.p) * blob.ax) * w;
+      var cy = (blob.y + Math.cos(now * blob.sy + blob.p * 1.3) * blob.ay) * h;
+      var r = blob.r * diag * 0.62;
+      var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      var rgb = (col[0] | 0) + ',' + (col[1] | 0) + ',' + (col[2] | 0);
+      g.addColorStop(0, 'rgba(' + rgb + ',0.95)');
+      g.addColorStop(0.55, 'rgba(' + rgb + ',0.55)');
+      g.addColorStop(1, 'rgba(' + rgb + ',0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    }
+  }
+
+  function loop(now) {
+    if (!state.running) return;
+    draw(now);
+    state.raf = requestAnimationFrame(loop);
+  }
+  function start() {
+    if (state.running) return;
+    state.running = true;
+    state.raf = requestAnimationFrame(loop);
+  }
+  function stop() {
+    state.running = false;
+    if (state.raf) cancelAnimationFrame(state.raf);
+  }
+
+  var GradientBG = {
+    palettes: PALETTES,
+    onChange: null,
+
+    mount: function (el, opts) {
+      opts = opts || {};
+      if (state.mounted) return GradientBG;
+      var host = el || document.body;
+      var wrap = document.createElement('div');
+      wrap.className = 'gradient-bg';
+      if (host === document.body) {
+        wrap.style.position = 'fixed';
+        wrap.style.zIndex = '-1';
+      }
+      var canvas = document.createElement('canvas');
+      var grain = document.createElement('div');
+      grain.className = 'gb-grain';
+      var vig = document.createElement('div');
+      vig.className = 'gb-vignette';
+      wrap.appendChild(canvas);
+      wrap.appendChild(grain);
+      wrap.appendChild(vig);
+      if (host.firstChild) host.insertBefore(wrap, host.firstChild);
+      else host.appendChild(wrap);
+      state.wrap = wrap;
+      state.canvas = canvas;
+      state.ctx = canvas.getContext('2d');
+      state.mounted = true;
+      if (typeof opts.index === 'number') {
+        state.index = ((opts.index % 10) + 10) % 10;
+        state.cur = PALETTES[state.index].colors.map(hexToRgb);
+      }
+      resize();
+      window.addEventListener('resize', resize);
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) stop(); else start();
+      });
+      start();
+      return GradientBG;
+    },
+
+    set: function (i) {
+      var idx = ((i % 10) + 10) % 10;
+      if (idx === state.index && !state.to) return GradientBG;
+      state.from = state.cur.map(function (c) { return c.slice(); });
+      state.to = PALETTES[idx].colors.map(hexToRgb);
+      state.transStart = performance.now();
+      state.index = idx;
+      if (typeof GradientBG.onChange === 'function') {
+        GradientBG.onChange(idx, PALETTES[idx]);
+      }
+      return GradientBG;
+    },
+    next: function () { return GradientBG.set(state.index + 1); },
+    prev: function () { return GradientBG.set(state.index - 1); },
+    current: function () { return state.index; }
+  };
+
+  global.GradientBG = GradientBG;
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
+<script>
+(function () {
+  'use strict';
+  GradientBG.mount(document.getElementById('stage'));
+  var palettes = GradientBG.palettes;
+  var titleEn = document.getElementById('titleEn'), titleZh = document.getElementById('titleZh');
+  var sourceTag = document.getElementById('sourceTag'), pct = document.getElementById('pct');
+  var counter = document.getElementById('counter'), chips = document.getElementById('chips');
+  var dots = document.getElementById('dots'), toast = document.getElementById('toast');
+  var toastTimer = 0;
+  function showToast(msg) {
+    toast.textContent = msg; toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1600);
+  }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { showToast('已复制 ' + text); }, function () { fallbackCopy(text); });
+    } else fallbackCopy(text);
+  }
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); showToast('已复制 ' + text); } catch (e) { showToast(text); }
+    document.body.removeChild(ta);
+  }
+  palettes.forEach(function (p, i) {
+    var b = document.createElement('button');
+    b.setAttribute('aria-label', '第' + (i + 1) + '组 ' + p.zh);
+    b.innerHTML = '<i></i>';
+    b.addEventListener('click', function () { GradientBG.set(i); });
+    dots.appendChild(b);
+  });
+  function render(i) {
+    var p = palettes[i], parts = p.en.split(' '), last = parts.pop();
+    titleEn.innerHTML = (parts.length ? parts.join(' ') + ' ' : '') + '<em>' + last + '</em>';
+    titleZh.textContent = p.zh;
+    sourceTag.textContent = '原视频画面标注色值 · 第 ' + (i + 1) + ' / 10 组';
+    pct.innerHTML = ((i + 1) * 10) + '<sup>%</sup>';
+    counter.textContent = ('0' + (i + 1)).slice(-2) + ' / 10';
+    chips.innerHTML = '';
+    p.colors.forEach(function (hex) {
+      var c = document.createElement('button');
+      c.className = 'chip';
+      c.innerHTML = '<span class="dot" style="background:' + hex + '"></span>' + hex;
+      c.addEventListener('click', function () { copyText(hex); });
+      chips.appendChild(c);
+    });
+    Array.prototype.forEach.call(dots.children, function (d, di) { d.className = di === i ? 'on' : ''; });
+  }
+  GradientBG.onChange = render;
+  document.getElementById('btnNext').addEventListener('click', function () { GradientBG.next(); });
+  document.getElementById('btnPrev').addEventListener('click', function () { GradientBG.prev(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight') GradientBG.next();
+    else if (e.key === 'ArrowLeft') GradientBG.prev();
+  });
+  var touchX = null;
+  document.addEventListener('touchstart', function (e) { touchX = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (touchX === null) return;
+    var dx = e.changedTouches[0].clientX - touchX;
+    if (dx < -50) GradientBG.next(); else if (dx > 50) GradientBG.prev();
+    touchX = null;
+  }, { passive: true });
+  render(0);
+})();
+</script>
+</body>
+</html>
